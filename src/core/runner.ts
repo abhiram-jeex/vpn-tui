@@ -151,7 +151,16 @@ export function checkOpenConnectPath(input: string, roots = [PROGRAM_FILES, PROG
     return { error: `openconnect.exe not found at ${p}` };
   }
   if (basename(real).toLowerCase() !== "openconnect.exe") return { error: "The file must be openconnect.exe." };
-  const inRoot = roots.some((r) => real.toLowerCase().startsWith(r.replace(/[\\/]+$/, "").toLowerCase() + "\\"));
+  // Compare real paths on both sides: a root given as a short 8.3 name (C:\PROGRA~1, RUNNER~1)
+  // or through a link must still match the long path realpath returns.
+  const realRoot = (r: string) => {
+    try {
+      return realpathSync.native(r);
+    } catch {
+      return r;
+    }
+  };
+  const inRoot = roots.some((r) => real.toLowerCase().startsWith(realRoot(r).replace(/[\\/]+$/, "").toLowerCase() + "\\"));
   if (!inRoot) {
     return { error: `For safety the VPN service only runs openconnect.exe from ${roots[0]}. Install it there (Setup → o).` };
   }
