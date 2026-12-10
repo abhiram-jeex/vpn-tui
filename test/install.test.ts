@@ -24,9 +24,13 @@ describe("install folder", () => {
 });
 
 // Real permission checks on this PC (they only read ACLs).
-describe.skipIf(process.platform !== "win32")("install folder safety (live)", () => {
-  test("Program Files is fine; a folder a normal user created is refused", async () => {
+// These read the real permissions of this PC's folders, so they depend on how the machine is set
+// up. They run on a normal Windows PC and are skipped in CI (build machines are set up differently).
+describe.skipIf(process.platform !== "win32" || Boolean(process.env.CI))("install folder safety (live)", () => {
+  test("C:\\Program Files\\VPN-TUI is accepted", async () => {
     expect(await installDirSafetyProblem(`${PROGRAM_FILES}\\VPN-TUI`)).toBeNull();
+  }, 60_000);
+  test("a folder below the user's profile is refused", async () => {
     const userOwned = `${process.env.USERPROFILE}\\Desktop\\vpn-tui-test-dir\\VPN-TUI`;
     expect(await installDirSafetyProblem(userOwned)).not.toBeNull();
   }, 60_000);
