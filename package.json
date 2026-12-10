@@ -1,0 +1,25 @@
+{
+  "name": "fortivpn-tui",
+  "version": "1.1.0",
+  "private": true,
+  "description": "FortiVPN: full-screen terminal UI for a Fortinet SSL VPN through OpenConnect (Windows)",
+  "type": "module",
+  "module": "src/main.tsx",
+  "scripts": {
+    "dev": "bun run src/main.tsx",
+    "build": "bun build --compile --target=bun-windows-x64 --windows-icon=assets/icon.ico --windows-title=VPN-TUI --windows-description=\"Fortinet SSL VPN through OpenConnect\" --windows-version=1.1.0.0 src/main.tsx --outfile dist/vpn-tui.exe",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1 && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-logo-art.ps1"
+  },
+  "dependencies": {
+    "@opentui/core": "0.9.17",
+    "@opentui/react": "0.9.17",
+    "react": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}

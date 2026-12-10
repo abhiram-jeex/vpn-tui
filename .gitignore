@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output (dist\vpn-tui.exe and anything packaged from it)
+dist/
+*.exe
+*.zip
+
+# Bun
+.bun/
+*.bun-build
+
+# Logs and temporary files
+*.log
+*.tmp
+.cache/
+
+# Signing material: never commit certificates or keys
+*.pfx
+*.p12
+*.cer
+*.key
+
+# VPN configs and secrets
+*.conf
+.env
+.env.*
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
