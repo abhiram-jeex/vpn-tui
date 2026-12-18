@@ -75,11 +75,13 @@ export const LEGACY_FILES = [
 
 /**
  * The OpenConnect project's own Windows installer (command-line client, MinGW64 + GnuTLS), as
- * published by its GitLab CI for the master branch. Look-alike download sites exist: only use
- * these links. The installer isn't Authenticode-signed and no checksum is published.
+ * published by its GitLab CI for a release tag. Branch builds (master) expire after a week, so use
+ * the job that keeps a tagged release's installers forever. Look-alike download sites exist: only
+ * use these links. The installer isn't Authenticode-signed and no checksum is published.
  */
+export const OC_VERSION = "v9.21";
 export const OC_INSTALLER_NAME = "openconnect-installer-MinGW64-GnuTLS.exe";
-export const OC_INSTALLER_URL = `https://gitlab.com/openconnect/openconnect/-/jobs/artifacts/master/raw/${OC_INSTALLER_NAME}?job=MinGW64/GnuTLS`;
+export const OC_INSTALLER_URL = `https://gitlab.com/openconnect/openconnect/-/jobs/artifacts/${OC_VERSION}/raw/${OC_INSTALLER_NAME}?job=persist-windows-builds-for-tagged-releases`;
 export const OC_DOWNLOAD_PAGE = "https://gitlab.com/openconnect/openconnect";
 
 /** DPAPI entropy, UTF-8 encoded. Must stay the same so saved passwords keep working (even the PowerShell version's). */
