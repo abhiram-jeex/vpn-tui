@@ -28,7 +28,7 @@ This replaces `FortiVpn.ps1` with **`vpn.exe`**, a single Windows program with a
 | Language | TypeScript | OpenTUI is a TypeScript library |
 | Runtime | **Bun** (1.3.14 or later) | OpenTUI's main runtime; `bun build --compile` produces one `.exe` with OpenTUI's native library embedded |
 | UI | `@opentui/react` + `@opentui/core` (0.9.x), React 19.2 or later | Component model, hooks for keyboard and terminal size |
-| VPN client | `openconnect.exe` from the **OpenConnect project's Windows installer** (`openconnect-installer-MinGW64-GnuTLS.exe`, GitLab CI build of master) | The command-line client; includes Wintun and `vpnc-script-win.js`. OpenConnect-GUI 1.6.2 ships only the graphical `openconnect-gui.exe`, which can't run unattended |
+| VPN client | `openconnect.exe` from the **OpenConnect project's Windows installer** (`openconnect-installer-MinGW64-GnuTLS.exe`, GitLab CI build of the v9.21 release) | The command-line client; includes Wintun and `vpnc-script-win.js`. OpenConnect-GUI 1.6.2 ships only the graphical `openconnect-gui.exe`, which can't run unattended |
 | Windows APIs | PowerShell (`-Command`, script as plain text; data and secrets on stdin) called from the app | DPAPI, Scheduled Tasks, adapters, registry, without native bindings |
 
 Bun is needed only to **build** `vpn.exe`. The machine running it needs nothing extra.
@@ -204,7 +204,7 @@ A checklist, each item ✔ / ✖ / ! with detail:
 - `r`: refresh.
 
 **OpenConnect download flow:**
-1. Download from `https://gitlab.com/openconnect/openconnect/-/jobs/artifacts/master/raw/openconnect-installer-MinGW64-GnuTLS.exe?job=MinGW64/GnuTLS`, showing MB progress.
+1. Download from `https://gitlab.com/openconnect/openconnect/-/jobs/artifacts/v9.21/raw/openconnect-installer-MinGW64-GnuTLS.exe?job=persist-windows-builds-for-tagged-releases`, showing MB progress. Master builds expire after a week; this job keeps release builds forever.
 2. Compute SHA-256 and read the Authenticode signature.
 3. Dialog shows file, size, SHA-256 and signature status/signer. The project publishes no checksums, so you approve the install.
 4. Silent install: `/S /D=C:\Program Files\OpenConnect`, through `Start-Process` because NSIS needs `/D=` last and unquoted. The desktop shortcut it adds is removed.
@@ -334,7 +334,7 @@ After setup, open a new terminal and `vpn` works from anywhere.
 | OpenTUI's React props aren't fully documented (input, select, scrollbox) | UI uses only documented basics (`box`, `text`, `span`, `useKeyboard`, `useTerminalDimensions`) and builds its own text fields, buttons and scrolling |
 | Key names for arrows, backspace and paging aren't all documented | Handle common aliases; check on Windows Terminal first |
 | `usePaste` may not exist in the installed version | Called only if exported; pasted text also arrives as key input |
-| The OpenConnect installer link follows master, isn't signed and has no published checksum | Setup shows the SHA-256 and asks for approval; `p` accepts any openconnect.exe (e.g. `choco install openconnect`) |
+| The OpenConnect installer is pinned to a release (update `OC_VERSION` in `paths.ts`), isn't signed and has no published checksum | Setup shows the SHA-256 and asks for approval; `p` accepts any openconnect.exe (e.g. `choco install openconnect`) |
 | Bun's TLS trust store isn't Windows' store | Only affects the "trusted?" hint; untrusted certs are pinned, and the login test is the real check |
 | Download via a corporate proxy | Bun honours `HTTPS_PROXY`; otherwise use the `p` option with a manual install |
 | Old `conhost` console rendering | Recommend Windows Terminal |
