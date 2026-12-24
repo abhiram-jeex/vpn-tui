@@ -2,7 +2,7 @@
 // Same scheme as the PowerShell version: UTF-8 password bytes, UTF-8 entropy, base64 output.
 // Values travel to PowerShell as base64 on stdin, never on a command line.
 import { DPAPI_ENTROPY } from "./paths";
-import { powershell, psq } from "./proc";
+import { powershell, PsError, psq } from "./proc";
 
 const PREFIX =
   "Add-Type -AssemblyName System.Security\n" +
@@ -20,17 +20,30 @@ export async function encryptSecret(plain: string): Promise<string> {
   return b64;
 }
 
-export async function decryptSecret(cipherB64: string): Promise<string> {
+export class DecryptError extends Error {
+  constructor(
+    message: string,
+    /** PowerShell was too slow (e.g. right after sleep): the password may be fine, so try again. */
+    readonly temporary: boolean,
+  ) {
+    super(message);
+  }
+}
+
+export async function decryptSecret(cipherB64: string, timeoutMs = 60_000): Promise<string> {
   const clean = (cipherB64 ?? "").trim();
   if (!clean) throw new Error("No saved password");
   let out: string;
   try {
     out = await powershell(
       PREFIX + "[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect($in, $entropy, $scope))",
-      { stdin: clean + "\n", timeoutMs: 60_000 },
+      { stdin: clean + "\n", timeoutMs },
     );
   } catch (e) {
-    throw new Error(`Cannot decrypt the saved password (${(e as Error).message}). Enter it again in Settings.`);
+    if (e instanceof PsError && e.result.timedOut) {
+      throw new DecryptError("Couldn't read the saved password in time (Windows PowerShell is slow to respond)", true);
+    }
+    throw new DecryptError(`Cannot decrypt the saved password (${(e as Error).message}). Enter it again in Settings.`, false);
   }
   return Buffer.from(out.trim(), "base64").toString("utf8");
 }

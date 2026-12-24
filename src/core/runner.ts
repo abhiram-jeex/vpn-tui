@@ -39,7 +39,7 @@ import { onTrustedNetwork, scanNetwork, wintunIndex } from "./othervpn";
 import { DATA_DIR, OWN_IMAGE_NAMES, PID_FILE, PROGRAM_FILES, PROGRAM_FILES_X86, REQUEST_DIR } from "./paths";
 import { processName } from "./proc";
 import { takeRequests, writeResponse, type ServiceRequest, type ServiceResponse } from "./queue";
-import { decryptSecret } from "./secret";
+import { DecryptError, decryptSecret } from "./secret";
 import { readState, setNetworkState, touchState, writeState, type Phase } from "./state";
 import { killOpenConnect, ourOcPaths } from "./system";
 
@@ -336,7 +336,8 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
           let plain: string;
           try {
             plain = await decryptSecret(cipher);
-          } catch {
+          } catch (e) {
+            if (e instanceof DecryptError && e.temporary) return { ok: false, error: `${e.message}. Try again.` };
             return { ok: false, error: "The password couldn't be read. Enter it again." };
           }
           const badPw = validatePassword(plain);
@@ -589,6 +590,16 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
       } catch (e) {
         const msg = (e as Error).message;
         log(msg);
+        // A timeout says nothing about the password (typical right after sleep): keep trying.
+        if (e instanceof DecryptError && e.temporary) {
+          if (stopping) break;
+          if (interrupted) continue;
+          prevDelay = nextDelay(prevDelay, 0, false);
+          log(`Trying again in ${Math.round(prevDelay / 1000)} seconds.`);
+          writeState({ phase: "reconnecting", message: msg, nextRetryAt: new Date(Date.now() + prevDelay).toISOString(), gateway, user, authFailures });
+          await pause(prevDelay);
+          continue;
+        }
         await idle("error", msg, { gateway, user });
         continue;
       }

@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { quoteArg } from "../src/core/elevate";
 import { powershell, powershellJson, processName, psq, readLines, run } from "../src/core/proc";
-import { decryptSecret, encryptSecret } from "../src/core/secret";
+import { DecryptError, decryptSecret, encryptSecret } from "../src/core/secret";
 
 const onWindows = process.platform === "win32";
 
@@ -86,6 +86,17 @@ describe.skipIf(!onWindows)("windows", () => {
     expect(Buffer.from(back, "base64").toString("utf8")).toBe(pw);
     await expect(decryptSecret("AAAA")).rejects.toThrow("Cannot decrypt");
   }, 120_000);
+
+  test("a decrypt timeout is temporary; a password that can't be decrypted is not", async () => {
+    const enc = await encryptSecret("pw");
+    const slow = await decryptSecret(enc, 1).catch((e) => e);
+    expect(slow).toBeInstanceOf(DecryptError);
+    expect(slow.temporary).toBe(true);
+    expect(slow.message).not.toContain("Enter it again");
+    const bad = await decryptSecret("AAAA").catch((e) => e);
+    expect(bad).toBeInstanceOf(DecryptError);
+    expect(bad.temporary).toBe(false);
+  }, 30_000);
 
   test("processName and run", async () => {
     expect((await processName(process.pid))?.toLowerCase()).toMatch(/^(bun|vpn)\.exe$/);
