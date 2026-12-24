@@ -86,8 +86,9 @@ if (Test-Path "$env:ProgramFiles\OpenConnect\openconnect.exe") { Assert ([bool]$
 else { Write-Host '::warning::OpenConnect was not installed (see the install log); the rest of the test needs it.'; throw 'OpenConnect was not installed.' }
 
 Write-Host "`n== Repair"
-Remove-Item "$standard\vpn-tray.exe" -Force -ErrorAction SilentlyContinue
-if (Test-Path "$standard\vpn-tray.exe") { Get-Process vpn-tray -ErrorAction SilentlyContinue | Stop-Process -Force; Remove-Item "$standard\vpn-tray.exe" -Force }
+$tray = @(Get-Process vpn-tray -ErrorAction SilentlyContinue)
+if ($tray) { $tray | Stop-Process -Force; $tray | Wait-Process -Timeout 20 } # the file stays locked until it has ended
+Remove-Item "$standard\vpn-tray.exe" -Force
 Unregister-ScheduledTask -TaskName 'VPN-TUI' -Confirm:$false
 Invoke-Msi 'repair' "/i `"$msi`" REINSTALL=ALL"
 Assert-Installed $standard
