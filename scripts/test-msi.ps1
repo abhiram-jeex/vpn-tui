@@ -21,15 +21,19 @@ $config = Join-Path $data 'config.json'
 $legacyData = Join-Path $env:ProgramData 'FortiVpn'
 $standard = Join-Path $env:ProgramFiles 'VPN-TUI'
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+$other = "$env:COMPUTERNAME\" + @(Get-LocalUser | Where-Object { $_.SID.Value -ne $me.User.Value })[0].Name # someone else, whoever this PC has
 New-Item -ItemType Directory -Force -Path $Logs | Out-Null
 
-function Invoke-Msi([string]$Name, [string]$Arguments, [int]$Expect = 0) {
+# Because: text that must be in the log of an install that has to fail, so that it fails for that reason.
+function Invoke-Msi([string]$Name, [string]$Arguments, [int]$Expect = 0, [string]$Because) {
     $log = Join-Path $Logs "$Name.log"
     $time = [Diagnostics.Stopwatch]::StartNew()
     $p = Start-Process msiexec.exe -ArgumentList "$Arguments /qn /l*v `"$log`"" -Wait -PassThru
     Write-Host ("{0}: exit {1}, {2:0} s" -f $Name, $p.ExitCode, $time.Elapsed.TotalSeconds)
     Select-String -LiteralPath $log -Pattern 'VPN-TUI\|' | ForEach-Object { Write-Host "    $($_.Line.Trim())" }
-    if ($p.ExitCode -ne $Expect) { throw "$Name ended with $($p.ExitCode), expected $Expect. See $log" }
+    $why = @(Select-String -LiteralPath $log -Pattern 'VPN-TUI\|[^|]*\|(fail|warn)\||Return value 3|\(Error \d+|-- Error \d+' | Select-Object -First 6 | ForEach-Object { $_.Line.Trim() }) -join ' / '
+    if ($p.ExitCode -ne $Expect) { throw "$Name ended with $($p.ExitCode), expected $Expect. $why" }
+    if ($Because -and -not (Select-String -LiteralPath $log -SimpleMatch $Because -Quiet)) { throw "$Name failed for another reason than '$Because'. $why" }
 }
 function Assert([bool]$Ok, [string]$What) {
     if (-not $Ok) { throw "FAILED: $What" }
@@ -66,10 +70,10 @@ function Assert-Gone([string]$Dir) {
 
 Write-Host "`n== Refused: a folder any user could change, and an unknown owner"
 New-Item -ItemType Directory -Force 'C:\VpnOpen' | Out-Null # inherits "Authenticated Users may modify"
-Invoke-Msi 'refused-folder' "/i `"$msi`" INSTALLFOLDER=C:\VpnOpen\VPN" 1603
+Invoke-Msi 'refused-folder' "/i `"$msi`" INSTALLFOLDER=C:\VpnOpen\VPN" 1603 'could swap the program'
 Assert-Gone 'C:\VpnOpen\VPN'
 Assert (-not (Test-Path $data)) 'no settings folder is left'
-Invoke-Msi 'refused-owner' "/i `"$msi`" OWNER=nobody-by-this-name" 1603
+Invoke-Msi 'refused-owner' "/i `"$msi`" OWNER=nobody-by-this-name" 1603 "doesn't know this account"
 Assert-Gone $standard
 
 Write-Host "`n== New install over FortiVpn, downloading OpenConnect"
@@ -121,7 +125,7 @@ Start-Sleep 5
 $before = [ordered]@{ exe = (Get-FileHash "$custom\vpn-tui.exe").Hash; config = (Get-FileHash $config).Hash; path = (Get-MachinePath) -join ';'; tray = Get-TrayStart; task = (Get-Task).Actions[0].Execute; link = (Get-FileHash "$custom\vpn.exe").Hash }
 
 Write-Host "`n== It fails on purpose: the old setup must come back"
-Invoke-Msi 'rollback' "/i `"$msi`" FAILTEST=1 OWNER=Administrator" 1603
+Invoke-Msi 'rollback' "/i `"$msi`" FAILTEST=1 OWNER=`"$other`"" 1603 'Stopped on purpose'
 $after = [ordered]@{ exe = (Get-FileHash "$custom\vpn-tui.exe").Hash; config = (Get-FileHash $config).Hash; path = (Get-MachinePath) -join ';'; tray = Get-TrayStart; task = (Get-Task).Actions[0].Execute; link = (Get-FileHash "$custom\vpn.exe").Hash }
 foreach ($k in $before.Keys) { Assert ($before[$k] -eq $after[$k]) "$k is as before" }
 Assert ((Get-Task).State -eq 'Running') 'the service is running again'
@@ -129,7 +133,7 @@ Assert (@(Get-Entries).Count -eq 0) 'it is not in Installed apps'
 Assert (-not (Test-Path "$env:ProgramData\VPN-TUI-install-*")) 'no temporary folder is left'
 
 Write-Host "`n== The update itself"
-Invoke-Msi 'update' "/i `"$msi`" OWNER=Administrator"
+Invoke-Msi 'update' "/i `"$msi`" OWNER=`"$other`""
 Assert-Installed $custom
 Assert ((Get-Config).OwnerSid -eq $me.User.Value) 'an update does not change who may use the VPN'
 Assert ((Get-Config).InstallDir -eq $custom) 'it stayed in its folder'
