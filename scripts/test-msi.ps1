@@ -54,7 +54,7 @@ function Assert-Installed([string]$Dir) {
     Assert (-not (Test-Path "$env:ProgramData\VPN-TUI-install-*")) 'no temporary folder is left'
 }
 function Assert-Gone([string]$Dir) {
-    Assert (-not (Test-Path $Dir)) "$Dir is gone"
+    Assert (-not (Test-Path $Dir)) "$Dir is gone$(if (Test-Path $Dir) { " (left in it: $((Get-ChildItem $Dir -Force).Name -join ', '))" })"
     Assert (-not (Get-Task)) 'the startup task is gone'
     Assert ((Get-MachinePath) -notcontains $Dir) 'it is off PATH'
     Assert (-not (Get-TrayStart)) 'the tray icon no longer starts'

@@ -39,6 +39,8 @@
         <RemoveFile Id="RemoveLink" Name="vpn.exe" On="uninstall" />
         <RemoveFile Id="RemoveOld" Name="*.old" On="uninstall" />
         <RemoveFile Id="RemoveNew" Name="*.new" On="uninstall" />
+        <!-- Prepare or Setup made the folder, and Windows Installer only removes its own by itself. -->
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RegistryValue Root="HKLM" Key="SOFTWARE\VPN-TUI" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
         <RegistryValue Root="HKLM" Key="SOFTWARE\VPN-TUI" Name="ProductCode" Value="[ProductCode]" Type="string" />
       </Component>
