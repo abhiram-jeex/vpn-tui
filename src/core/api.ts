@@ -25,6 +25,7 @@ import { currentInstallDir, installPaths } from "./install";
 import { tailLog } from "./log";
 import { findOpenConnect, type OcInstall } from "./openconnect";
 import { readClipboard, writeClipboard } from "./system";
+import { msiInstall, startMsiUninstall } from "./msi";
 import { startTray } from "./tray";
 
 export interface Api {
@@ -89,6 +90,9 @@ export async function createApi(): Promise<Api> {
     },
     installDir: () => currentInstallDir(),
     adminInstallOpenConnect: (ui) => job<OcInstall | null>({ task: "install-openconnect" }, ui),
-    adminUninstall: (keepSettings, ui) => job<UninstallResult>({ task: "uninstall", keepSettings }, ui),
+    adminUninstall: async (keepSettings, ui) => {
+      const msi = await msiInstall();
+      return msi ? startMsiUninstall(msi, keepSettings) : job<UninstallResult>({ task: "uninstall", keepSettings }, ui);
+    },
   };
 }

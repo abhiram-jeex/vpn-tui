@@ -1,0 +1,88 @@
+<!--
+  VPN-TUI.msi. Windows Installer copies the program files and lists the app in Installed apps; the
+  rest of the setup is done by installer/Actions, which runs "vpn-tui.exe msi ...".
+
+  Never change UpgradeCode or a component's Guid: updates find and keep the installed files by them.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="VPN-TUI" Manufacturer="$(var.Company)" Version="$(var.Version)" UpgradeCode="{E1944BB6-BDEA-431A-8175-53A5AD9F3AA0}" Scope="perMachine" InstallerVersion="500">
+    <SummaryInformation Description="VPN-TUI $(var.Version) installer" />
+    <!-- The older version goes last, after the new files are in place (they share their components),
+         so that everything can still be undone. A rebuilt MSI of the same version also updates. -->
+    <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of VPN-TUI is installed. Uninstall it first to go back to [ProductVersion]." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+
+    <Icon Id="AppIcon" SourceFile="$(var.Root)\assets\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <!-- Always replace the program files: Setup's copy can carry the same or a wrong version number. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <!-- Prepare closes what's running; Windows Installer needn't ask. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <!-- For silent installs: INSTALLFOLDER="D:\Apps\VPN-TUI", OWNER="DOMAIN\name"; with /x: DELETESETTINGS=1 -->
+    <Property Id="OWNER" Secure="yes" />
+    <Property Id="OWNERSID" Secure="yes" />
+    <Property Id="DELETESETTINGS" Secure="yes" />
+    <Property Id="FAILTEST" Secure="yes" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="VPN-TUI" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="VPN-TUI" AllowAbsent="no">
+      <Component Id="App" Directory="INSTALLFOLDER" Guid="{35E62A59-F7B6-4315-8851-BFBF2345714D}">
+        <File Id="AppExe" Source="$(var.Dist)\vpn-tui.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="VPN-TUI" Description="Connect, disconnect and set up the VPN" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        </File>
+        <!-- Made by vpn-tui.exe itself: the vpn command and leftovers of updates -->
+        <RemoveFile Id="RemoveLink" Name="vpn.exe" On="uninstall" />
+        <RemoveFile Id="RemoveOld" Name="*.old" On="uninstall" />
+        <RemoveFile Id="RemoveNew" Name="*.new" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\VPN-TUI" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\VPN-TUI" Name="ProductCode" Value="[ProductCode]" Type="string" />
+      </Component>
+      <Component Id="Tray" Directory="INSTALLFOLDER" Guid="{6E8A4A9B-205F-4A07-9EBE-43CDDDB361A0}">
+        <File Id="TrayExe" Source="$(var.Dist)\vpn-tray.exe" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <UI>
+      <EmbeddedUI Id="SetupWindow" SourceFile="$(var.WindowDll)" />
+    </UI>
+
+    <Binary Id="Actions" SourceFile="$(var.ActionsDll)" />
+    <CustomAction Id="FindExisting" BinaryRef="Actions" DllEntry="FindExisting" Execute="immediate" Return="check" />
+    <CustomAction Id="Restore" BinaryRef="Actions" DllEntry="Restore" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="Prepare" BinaryRef="Actions" DllEntry="Prepare" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="Remove" BinaryRef="Actions" DllEntry="Remove" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="Configure" BinaryRef="Actions" DllEntry="Configure" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="OpenConnect" BinaryRef="Actions" DllEntry="OpenConnect" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="FailForTest" BinaryRef="Actions" DllEntry="FailForTest" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="Finish" BinaryRef="Actions" DllEntry="Finish" Execute="commit" Impersonate="no" Return="ignore" />
+    <!-- Where rollback is turned off, Windows Installer doesn't run commit actions. -->
+    <CustomAction Id="FinishNow" BinaryRef="Actions" DllEntry="Finish" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <SetProperty Id="VPNTUI_REMOVING" Value="1" Before="FindExisting" Sequence="execute" Condition="REMOVE~=&quot;ALL&quot;" />
+    <SetProperty Id="Restore" Value="SNAPSHOT=[VPNTUI_SNAPSHOT]" Before="Restore" Sequence="execute" />
+    <SetProperty Id="Prepare" Value="DIR=[VPNTUI_DIR];SNAPSHOT=[VPNTUI_SNAPSHOT];REMOVING=[VPNTUI_REMOVING]" Before="Prepare" Sequence="execute" />
+    <SetProperty Id="Remove" Value="DIR=[VPNTUI_DIR]" Before="Remove" Sequence="execute" />
+    <SetProperty Id="Configure" Value="DIR=[VPNTUI_DIR];OWNER=[OWNERSID]" Before="Configure" Sequence="execute" />
+    <SetProperty Id="OpenConnect" Value="DIR=[VPNTUI_DIR]" Before="OpenConnect" Sequence="execute" />
+    <SetProperty Id="Finish" Value="DIR=[VPNTUI_DIR];SNAPSHOT=[VPNTUI_SNAPSHOT];REMOVING=[VPNTUI_REMOVING];DELETESETTINGS=[DELETESETTINGS]" Before="Finish" Sequence="execute" />
+    <SetProperty Id="FinishNow" Value="DIR=[VPNTUI_DIR];SNAPSHOT=[VPNTUI_SNAPSHOT];REMOVING=[VPNTUI_REMOVING];DELETESETTINGS=[DELETESETTINGS]" Before="FinishNow" Sequence="execute" />
+
+    <!-- UPGRADINGPRODUCTCODE: this version is being removed by a newer one, which does the work. -->
+    <InstallExecuteSequence>
+      <Custom Action="FindExisting" Before="CostInitialize" Condition="NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="Restore" After="InstallInitialize" Condition="NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="Prepare" After="Restore" Condition="NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="Remove" After="Prepare" Condition="VPNTUI_REMOVING AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="Configure" After="WriteRegistryValues" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="OpenConnect" After="Configure" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="FailForTest" After="OpenConnect" Condition="FAILTEST AND NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="Finish" After="FailForTest" Condition="NOT RollbackDisabled AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="FinishNow" After="Finish" Condition="RollbackDisabled AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

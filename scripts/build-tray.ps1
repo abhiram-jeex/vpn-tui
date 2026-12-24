@@ -11,12 +11,15 @@ if (-not (Test-Path -LiteralPath $csc)) { throw "The .NET Framework 4 C# compile
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
-$version = (Get-Content -Raw (Join-Path $root 'package.json') | ConvertFrom-Json).version
+$package = Get-Content -Raw (Join-Path $root 'package.json') | ConvertFrom-Json
+$version = $package.version
 $info = Join-Path $dist 'TrayInfo.cs'
 @"
 using System.Reflection;
 [assembly: AssemblyTitle("VPN-TUI")]
 [assembly: AssemblyProduct("VPN-TUI")]
+[assembly: AssemblyCompany("$($package.author)")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 $($package.author)")]
 [assembly: AssemblyDescription("VPN-TUI tray icon")]
 [assembly: AssemblyVersion("$version.0")]
 [assembly: AssemblyFileVersion("$version.0")]

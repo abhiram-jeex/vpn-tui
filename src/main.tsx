@@ -8,6 +8,7 @@ import { isAdmin } from "./core/elevate";
 import { openHelperChannel, type AdminJob } from "./core/elevated";
 import { UserError } from "./core/flow";
 import { log } from "./core/log";
+import { runMsiStep } from "./core/msi";
 import { runRunner } from "./core/runner";
 
 const QUICK = new Set(["status", "on", "start", "connect", "restart", "off", "stop", "disconnect", "logs", "log"]);
@@ -64,6 +65,7 @@ async function main(): Promise<number> {
     const keep = !args.includes("--delete-settings");
     return adminCommand({ task: "uninstall", keepSettings: keep }, args);
   }
+  if (cmd === "msi") return runMsiStep(args.slice(1)); // only VPN-TUI.msi runs this
   if (cmd === "") {
     const { startTui } = await import("./ui/app");
     await startTui();

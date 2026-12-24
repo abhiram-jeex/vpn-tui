@@ -35,6 +35,7 @@ import {
   type FailureKind,
   type OcSession,
 } from "./openconnect";
+import { pickOwner, signedInPeople } from "./owner";
 import { blockingVpns, onTrustedNetwork, scanNetwork, wintunIndex } from "./othervpn";
 import { DATA_DIR, OWN_IMAGE_NAMES, PID_FILE, PROGRAM_FILES, PROGRAM_FILES_X86, REQUEST_DIR } from "./paths";
 import { processName } from "./proc";
@@ -55,6 +56,8 @@ const HEARTBEAT_MS = 5_000;
 const IDLE_MS = 60_000;
 /** How often to look at the network interfaces for another VPN (a cheap check). */
 const OTHER_VPN_POLL_MS = 5_000;
+/** How often to look for the first person signed in, while the VPN has no owner. */
+const OWNER_POLL_MS = 15_000;
 /** Scan for another VPN at least this often even if the interfaces look unchanged. */
 const OTHER_VPN_RESCAN_MS = 120_000;
 
@@ -510,6 +513,33 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
     if (!stopping) void scanOtherVpns(false);
   }, OTHER_VPN_POLL_MS);
 
+  // Installed silently by an administrator: the VPN goes to the first person who signs in.
+  let ownerCheck = false;
+  let ownerProblem = "";
+  const ownerTimer = setInterval(() => {
+    if (ownerCheck || stopping) return;
+    ownerCheck = true;
+    control = control.then(async () => {
+      try {
+        if (readConfig().OwnerSid) return clearInterval(ownerTimer);
+        const sid = pickOwner(await signedInPeople());
+        if (!sid) return;
+        const cfg = readConfig();
+        cfg.OwnerSid = sid;
+        saveConfig(cfg);
+        writePublicSettings(cfg);
+        await ensureDataDir(sid);
+        log(`The VPN now belongs to ${sid}, the first person signed in after the install.`);
+      } catch (e) {
+        const msg = `Couldn't choose who may use the VPN: ${(e as Error).message}`;
+        if (msg !== ownerProblem) log(msg); // once, not every 15 seconds
+        ownerProblem = msg;
+      } finally {
+        ownerCheck = false;
+      }
+    });
+  }, OWNER_POLL_MS);
+
   const requestTimer = setInterval(() => {
     for (const req of takeRequests(REQUEST_DIR)) dispatch(req);
   }, REQUEST_POLL_MS);
@@ -758,6 +788,7 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
     clearInterval(requestTimer);
     clearInterval(heartbeatTimer);
     clearInterval(otherVpnTimer);
+    clearInterval(ownerTimer);
     session?.kill();
     log("=== FortiVpn service stopped ===");
     process.off("SIGINT", onSignal);

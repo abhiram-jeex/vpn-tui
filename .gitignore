@@ -33,3 +33,7 @@ dist/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Installer build
+installer/**/bin/
+installer/**/obj/

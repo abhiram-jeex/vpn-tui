@@ -9,7 +9,8 @@ import type { OcInstall } from "./core/openconnect";
 import { phaseLabel, phaseTone, since, until, type PhaseTone } from "./core/format";
 import { tailLog } from "./core/log";
 import { currentInstallDir, installPaths } from "./core/install";
-import { DATA_DIR, LOG_FILE } from "./core/paths";
+import { msiInstall, startMsiUninstall } from "./core/msi";
+import { COMPANY, DATA_DIR, LOG_FILE } from "./core/paths";
 import { sleep } from "./core/proc";
 import { startTray } from "./core/tray";
 
@@ -29,6 +30,7 @@ function toneColor(t: PhaseTone): (s: string) => string {
 }
 
 export const USAGE = `VPN-TUI: Fortinet SSL VPN through OpenConnect
+By ${COMPANY}
 
 Usage:
   vpn                 open the full-screen app
@@ -253,6 +255,11 @@ export async function runAdminCli(job: AdminJob, opts: { askKeep?: boolean } = {
           defaultYes: false,
         });
         job = { task: "uninstall", keepSettings: !del };
+      }
+      const msi = await msiInstall();
+      if (msi) {
+        for (const l of startMsiUninstall(msi, job.keepSettings).lines) console.log(`• ${l}`);
+        return 0;
       }
     }
     if (!admin) console.log(c.grey("Administrator rights are needed: approve the UAC prompt. Setup carries on here."));

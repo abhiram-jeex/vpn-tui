@@ -2,9 +2,11 @@
 <#
 .SYNOPSIS
     Builds dist\vpn-tui.exe: bun install, bun test, the tray icon (dist\vpn-tray.exe,
-    which goes inside vpn-tui.exe), bun build --compile, and optionally signs both.
+    which goes inside vpn-tui.exe), bun build --compile, and dist\VPN-TUI.msi. Optionally signs them.
 .PARAMETER SkipTests
     Build without running the tests.
+.PARAMETER SkipMsi
+    Build only vpn-tui.exe, not VPN-TUI.msi (which needs a .NET SDK).
 .PARAMETER CertificateThumbprint
     Sign dist\vpn-tui.exe with this code-signing certificate from your certificate store
     (Cert:\CurrentUser\My or Cert:\LocalMachine\My). A signed exe shows your publisher name and,
@@ -16,6 +18,7 @@
 #>
 param(
     [switch]$SkipTests,
+    [switch]$SkipMsi,
     [string]$CertificateThumbprint,
     [string]$PfxPath,
     [string]$TimestampServer = 'http://timestamp.digicert.com'
@@ -63,10 +66,13 @@ if (-not $SkipTests) {
 & (Join-Path $PSScriptRoot 'scripts\build-tray.ps1')
 if ($cert) { Add-Signature (Join-Path $PSScriptRoot 'dist\vpn-tray.exe') }
 
-$appVersion = (Get-Content -Raw (Join-Path $PSScriptRoot 'package.json') | ConvertFrom-Json).version
+$package = Get-Content -Raw (Join-Path $PSScriptRoot 'package.json') | ConvertFrom-Json
+$appVersion = $package.version
 & bun build --compile --target=bun-windows-x64 `
     --windows-icon=assets/icon.ico `
     --windows-title=VPN-TUI `
+    "--windows-publisher=$($package.author)" `
+    "--windows-copyright=Copyright (c) 2026 $($package.author)" `
     "--windows-description=Fortinet SSL VPN through OpenConnect" `
     "--windows-version=$appVersion.0" `
     src/main.tsx --outfile dist/vpn-tui.exe
@@ -80,6 +86,12 @@ if ($cert) {
     & $exe help | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'The signed vpn-tui.exe does not run.' }
     Write-Host "Signed: $((Get-AuthenticodeSignature $exe).Status)"
+}
+
+if (-not $SkipMsi) {
+    $sign = $null
+    if ($cert) { $sign = { param($File) Add-Signature $File } }
+    & (Join-Path $PSScriptRoot 'scripts\build-msi.ps1') -Sign $sign
 }
 
 Write-Host ''

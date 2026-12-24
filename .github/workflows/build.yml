@@ -1,11 +1,13 @@
-# Build, test and package vpn-tui.exe on Windows.
-#  - Every push and pull request: type check, tests, build; the exe is kept as a workflow artifact.
-#  - Tags like v1.2.0: also published as a GitHub release with vpn-tui.exe and its SHA-256.
+# Build, test and package vpn-tui.exe and VPN-TUI.msi on Windows.
+#  - Every push and pull request: type check, tests, build; both are kept as a workflow artifact.
+#    A second, clean PC then installs, repairs, updates and removes the MSI for real.
+#  - Tags like v1.3.0: also published as a GitHub release, with their SHA-256. The tag must match
+#    the version in package.json.
 name: Build
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, development]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -26,6 +28,16 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check the tag against package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ("v$version" -cne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME but package.json says $version. Change package.json, then tag that commit." }
+
+      - uses: actions/setup-dotnet@v4 # for the MSI; WiX itself comes from NuGet, pinned in installer/
+        with:
+          dotnet-version: 9.0.x
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -48,11 +60,13 @@ jobs:
           ./dist/vpn-tui.exe help
           if ($LASTEXITCODE -ne 0) { throw "vpn-tui.exe help failed ($LASTEXITCODE)" }
 
-      - name: Checksum
+      - name: Checksums
         run: |
-          $hash = (Get-FileHash dist/vpn-tui.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  vpn-tui.exe" | Set-Content -NoNewline -Encoding ascii dist/vpn-tui.exe.sha256
-          Write-Host "SHA-256: $hash"
+          foreach ($name in 'vpn-tui.exe', 'VPN-TUI.msi') {
+            $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name" | Set-Content -NoNewline -Encoding ascii "dist/$name.sha256"
+            Write-Host "SHA-256 of ${name}: $hash"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -60,12 +74,37 @@ jobs:
           path: |
             dist/vpn-tui.exe
             dist/vpn-tui.exe.sha256
+            dist/VPN-TUI.msi
+            dist/VPN-TUI.msi.sha256
           if-no-files-found: error
           retention-days: 30
 
+  test-msi:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vpn-tui-${{ github.sha }}
+          path: dist
+
+      - name: Install, repair, update and remove the MSI
+        shell: powershell
+        run: ./scripts/test-msi.ps1 -Logs "$env:RUNNER_TEMP\msi-logs"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: msi-logs-${{ github.sha }}
+          path: ${{ runner.temp }}/msi-logs
+          retention-days: 14
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, test-msi]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -78,6 +117,8 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
+            dist/VPN-TUI.msi
+            dist/VPN-TUI.msi.sha256
             dist/vpn-tui.exe
             dist/vpn-tui.exe.sha256
           generate_release_notes: true

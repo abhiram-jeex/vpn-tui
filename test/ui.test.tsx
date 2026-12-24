@@ -156,6 +156,7 @@ describe("TUI", () => {
     const { s } = await render(fakeApi());
     const f = await settle(s);
     expect(f).toContain("VPN-TUI");
+    expect(f).toContain("Sarvada Technology Pvt Ltd");
     expect(f).toContain("▗▄▟██▙▄"); // the logo, drawn beside the Connection card
     expect(f).toContain(" 1 Dashboard ");
     expect(f).toContain("● Connected");

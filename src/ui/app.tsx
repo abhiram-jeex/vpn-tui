@@ -6,6 +6,7 @@ import { createApi, type Api } from "../core/api";
 import type { Status } from "../core/client";
 import { UserError, type ConfirmSpec, type FlowUi } from "../core/flow";
 import { log } from "../core/log";
+import { COMPANY } from "../core/paths";
 import { Dialog, Footer, Header, type DialogState, type FooterRight } from "./components";
 import { AppContext, isPasteKey, useLiveState, type AppCtx, type KeyHandler, type NoticeTone, type PasteHandler, type PromptSpec, type ScreenId } from "./context";
 import { Dashboard } from "./screens/dashboard";
@@ -295,6 +296,8 @@ export function App({ api, onQuit, initialScreen = 1, pollMs = STATUS_POLL_MS }:
           borderColor={theme.border}
           title=" VPN-TUI "
           titleAlignment="left"
+          bottomTitle={` ${COMPANY} `}
+          bottomTitleAlignment="right"
           flexDirection="column"
           paddingX={1}
           flexGrow={1}

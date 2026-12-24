@@ -1,0 +1,14 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <Platform>x64</Platform>
+    <OutputName>VPN-TUI</OutputName>
+    <Root>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</Root>
+    <DefineConstants>Version=$(AppVersion);Company=$(Company);Root=$(Root);Dist=$(Root)\dist;ActionsDll=$(Root)\installer\Actions\bin\x64\Release\net472\VpnTui.Actions.CA.dll;WindowDll=$(Root)\installer\Window\bin\x64\Release\net472\VpnTui.Window.CA.dll</DefineConstants>
+    <!-- Checks (ICE) that don't fit here; all others run and must pass.
+         ICE40: REINSTALLMODE is set on purpose (see Package.wxs).
+         ICE61: a rebuilt MSI of the same version may update on purpose.
+         ICE43, ICE57: they take the Start menu shortcut for a per-user one; it's for all users. -->
+    <SuppressIces>ICE40;ICE61;ICE43;ICE57</SuppressIces>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

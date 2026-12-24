@@ -8,6 +8,9 @@ export const PROGRAM_FILES_X86 = env["ProgramFiles(x86)"] || "C:\\Program Files 
 export const PROGRAM_DATA = env.ProgramData || "C:\\ProgramData";
 export const SYSTEM_ROOT = env.SystemRoot || "C:\\Windows";
 
+/** Who makes this app. The build takes the same name from "author" in package.json. */
+export const COMPANY = "Sarvada Technology Pvt Ltd";
+
 /** Scheduled Task name. */
 export const TASK_NAME = "VPN-TUI";
 /** The task name of earlier versions (and the PowerShell version); setup replaces it. */
@@ -82,6 +85,8 @@ export const LEGACY_FILES = [
 export const OC_VERSION = "v9.21";
 export const OC_INSTALLER_NAME = "openconnect-installer-MinGW64-GnuTLS.exe";
 export const OC_INSTALLER_URL = `https://gitlab.com/openconnect/openconnect/-/jobs/artifacts/${OC_VERSION}/raw/${OC_INSTALLER_NAME}?job=persist-windows-builds-for-tagged-releases`;
+/** SHA-256 of that file, downloaded from the link above on 2026-12-24. Change it together with OC_VERSION. */
+export const OC_INSTALLER_SHA256 = "6ee9e8eb9bc59ef70bb0717df7f99703f8a2ccd11d8e45d58a61f9a2e6ef7d00";
 export const OC_DOWNLOAD_PAGE = "https://gitlab.com/openconnect/openconnect";
 
 /** DPAPI entropy, UTF-8 encoded. Must stay the same so saved passwords keep working (even the PowerShell version's). */

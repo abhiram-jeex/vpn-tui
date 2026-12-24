@@ -34,6 +34,7 @@ import {
 } from "./paths";
 import { killTree, powershell, powershellJson, processName, psCommand, psq, sleep } from "./proc";
 import { sendRequest } from "./queue";
+import { msiInstall, msiSetupProblem } from "./msi";
 import { heartbeatAge, readState } from "./state";
 import {
   getSnapshot,
@@ -165,7 +166,7 @@ export function ensureCommandLink(paths: InstallPaths): boolean {
 }
 
 /** Deletes leftovers of earlier in-use updates. */
-function cleanOldCopies(paths: InstallPaths): void {
+export function cleanOldCopies(paths: InstallPaths): void {
   let stale: string[] = [];
   try {
     stale = readdirSync(paths.dir).filter((n) => /\.(old|new)$/i.test(n)).map((n) => join(paths.dir, n));
@@ -255,7 +256,23 @@ export async function saveOpenConnectPath(oc: OcInstall): Promise<void> {
 }
 
 export async function downloadFile(url: string, dest: string, onProgress: (got: number, total: number) => void): Promise<number> {
-  const res = await fetch(url, { redirect: "follow" });
+  // Give up when nothing arrives for a while, so a dead connection can't hang the installer.
+  const stalled = new AbortController();
+  const watchdog = setTimeout(() => stalled.abort(new Error("the connection stopped responding")), DOWNLOAD_STALL_MS);
+  try {
+    return await download(url, dest, stalled.signal, (got, total) => {
+      watchdog.refresh();
+      onProgress(got, total);
+    });
+  } finally {
+    clearTimeout(watchdog);
+  }
+}
+
+const DOWNLOAD_STALL_MS = 60_000;
+
+async function download(url: string, dest: string, signal: AbortSignal, onProgress: (got: number, total: number) => void): Promise<number> {
+  const res = await fetch(url, { redirect: "follow", signal });
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
   const total = Number(res.headers.get("content-length") ?? 0);
   const sink = Bun.file(dest).writer();
@@ -294,6 +311,12 @@ export async function authenticode(file: string): Promise<Signature> {
   return { status: String(r.status ?? ""), signer: String(r.signer ?? "") };
 }
 
+/** Why a download with this SHA-256 must not be run, or null. */
+export function fingerprintProblem(actual: string, expected: string): string | null {
+  if (actual.toLowerCase() === expected.toLowerCase()) return null;
+  return `The downloaded file isn't the expected OpenConnect ${OC_VERSION} installer (SHA-256 ${actual}), so it wasn't run.`;
+}
+
 function mb(bytes: number): string {
   return (bytes / 1024 / 1024).toFixed(1);
 }
@@ -301,9 +324,9 @@ function mb(bytes: number): string {
 /**
  * Downloads the OpenConnect project's Windows installer (command-line openconnect.exe), shows its
  * hash and signature for approval, installs it silently and saves the path. Returns null if the
- * user declined.
+ * user declined. With `sha256` (the MSI) it isn't asked: the file must have that fingerprint.
  */
-export async function installOpenConnectFlow(ui: FlowUi): Promise<OcInstall | null> {
+export async function installOpenConnectFlow(ui: FlowUi, opts: { sha256?: string } = {}): Promise<OcInstall | null> {
   await ensureDataDir(readConfigSafe().OwnerSid);
   mkdirSync(DOWNLOAD_DIR, { recursive: true });
   const file = join(DOWNLOAD_DIR, OC_INSTALLER_NAME);
@@ -324,7 +347,12 @@ export async function installOpenConnectFlow(ui: FlowUi): Promise<OcInstall | nu
     const sha = await hashFile(file);
     const sig = await authenticode(file);
     log(`Installer SHA-256: ${sha} (Authenticode: ${sig.status}${sig.signer ? `, ${sig.signer}` : ""})`);
-    const approved = await ui.confirm({
+    if (opts.sha256) {
+      const problem = fingerprintProblem(sha, opts.sha256);
+      if (problem) throw new UserError(problem);
+      ui.progress("The download's fingerprint (SHA-256) is right");
+    }
+    const approved = opts.sha256 ? true : await ui.confirm({
       title: "Install OpenConnect?",
       tone: sig.status === "Valid" ? "info" : "warn",
       lines: [
@@ -403,6 +431,9 @@ export async function runSetup(ui: FlowUi, ownerSid: string, requestedDir?: stri
   const safetyProblem = await installDirSafetyProblem(targetDir);
   if (safetyProblem) throw new UserError(safetyProblem);
   const paths = installPaths(targetDir);
+  const sameProgram = !isCompiled() || samePath(process.execPath, paths.exe) || (await sameFile(process.execPath, paths.exe));
+  const msiProblem = msiSetupProblem(await msiInstall(), targetDir, sameProgram);
+  if (msiProblem) throw new UserError(msiProblem);
   const moving = !samePath(previousDir, targetDir);
 
   ui.progress("Checking…");
@@ -589,11 +620,9 @@ export interface UninstallResult {
   deferred: boolean;
 }
 
-export async function uninstall(keepSettings: boolean, ui: FlowUi): Promise<UninstallResult> {
+/** Removes the startup task, tray icon, PATH entry and FortiVpn's files (not our own files or the settings). */
+export async function removeRegistrations(ui: FlowUi): Promise<{ lines: string[]; installDirs: string[] }> {
   const lines: string[] = [];
-  ui.progress("Stopping the VPN…");
-  await stopService();
-
   ui.progress("Removing the startup task…");
   if (await unregisterTask()) lines.push("Removed the startup task");
   if (await unregisterTask(LEGACY_TASK_NAME)) lines.push(`Removed the old startup task '${LEGACY_TASK_NAME}'`);
@@ -611,7 +640,13 @@ export async function uninstall(keepSettings: boolean, ui: FlowUi): Promise<Unin
 
   const legacy = removeLegacyFiles();
   if (legacy.length) lines.push(`Removed ${legacy.length} file(s) from earlier versions`);
+  return { lines, installDirs };
+}
 
+export async function uninstall(keepSettings: boolean, ui: FlowUi): Promise<UninstallResult> {
+  ui.progress("Stopping the VPN…");
+  await stopService();
+  const { lines, installDirs } = await removeRegistrations(ui);
   if (!keepSettings && (existsSync(DATA_DIR) || existsSync(LEGACY_DATA_DIR))) {
     ui.progress("Deleting settings and logs…");
     for (const d of [DATA_DIR, LEGACY_DATA_DIR]) {

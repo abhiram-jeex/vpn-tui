@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="EmbeddedUI.config" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="SetupUi.cs;SetupWindow.cs" />
+    <EmbeddedResource Include="..\..\assets\logo.png" LogicalName="logo.png" />
+    <EmbeddedResource Include="..\..\assets\icon.ico" LogicalName="icon.ico" />
+  </ItemGroup>
+</Project>

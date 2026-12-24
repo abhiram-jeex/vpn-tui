@@ -2,6 +2,8 @@
 
 `vpn-tui.exe` (command: `vpn`) connects a Windows PC to a Fortinet SSL VPN through OpenConnect and keeps it connected from boot. It has a full-screen terminal UI for setup, settings, status and logs, plus quick commands. Day-to-day use needs no admin rights; only setup and uninstall ask for them. It replaces `FortiVpn.ps1` and keeps its settings and saved password.
 
+Made by Sarvada Technology Pvt Ltd. © 2026 Sarvada Technology Pvt Ltd.
+
 Design and details: [PLAN.md](PLAN.md).
 
 ## Build
@@ -10,12 +12,20 @@ You need [Bun](https://bun.sh) 1.3.14 or later, on the build machine only:
 
 ```powershell
 powershell -c "irm bun.sh/install.ps1 | iex"   # once, then open a new terminal
-.\build.ps1                                    # bun install, bun test, then dist\vpn-tui.exe (with its icon)
+.\build.ps1                                    # bun install, bun test, then dist\vpn-tui.exe and dist\VPN-TUI.msi
 ```
 
-`.\build.ps1 -SkipTests` builds without running the tests. The logo in `assets\logo.png` becomes the exe's icon (`assets\icon.ico`) and the block-character logo on the Dashboard (`src\ui\logo-art.ts`); after changing it, run `bun run icon` to rebuild both.
+`.\build.ps1 -SkipTests` builds without running the tests; `-SkipMsi` leaves out the MSI, which needs a .NET SDK (8 or later). The logo in `assets\logo.png` becomes the exe's icon (`assets\icon.ico`) and the block-character logo on the Dashboard (`src\ui\logo-art.ts`); after changing it, run `bun run icon` to rebuild both.
 
-## Install
+## Install with VPN-TUI.msi
+
+Double-click `VPN-TUI.msi`, choose the folder and approve the UAC prompt. The window shows a log of every step. It installs the app, the tray icon, the `vpn` command, the Start menu entry and the VPN service. If OpenConnect is missing, it downloads it, checks its SHA-256 against the one stored in the app, and installs it. If that download fails, the rest is still installed; Setup → **o** tries again. Then enter your VPN settings (step 2 below).
+
+- **Already installed?** The MSI updates VPN-TUI in the folder it's in, whether Setup or an older MSI put it there, and replaces FortiVpn. Settings, saved password and who may use the VPN stay as they are. The VPN disconnects meanwhile. If the update fails, the old version is put back.
+- **Repair or uninstall:** run the same MSI again, or use Installed apps in Windows (which keeps the settings). Setup → **a** repairs an MSI install; a newer `vpn-tui.exe` can't update it, only a newer MSI can.
+- **Silent:** `msiexec /i VPN-TUI.msi /qn /l*v install.log`. Options: `INSTALLFOLDER="D:\Apps\VPN-TUI"` and `OWNER="DOMAIN\name"` (who may use the VPN without admin rights; otherwise the first person signed in), both for new installs only. Uninstall: `msiexec /x VPN-TUI.msi /qn`, with `DELETESETTINGS=1` to delete the settings too.
+
+## Install with vpn-tui.exe
 
 Run `.\dist\vpn-tui.exe` from any terminal; no admin terminal is needed.
 
@@ -96,7 +106,7 @@ The startup task runs `vpn-tui.exe` as SYSTEM, so its folder must be one only ad
 
 ## Distributing to other PCs
 
-Windows shows **"Windows protected your PC"** (SmartScreen) for an unsigned exe that arrived by browser, email or chat download. Options:
+Windows shows **"Windows protected your PC"** (SmartScreen) for an unsigned exe or MSI that arrived by browser, email or chat download. Options:
 
 - **Sign it** (the real fix): with a code-signing certificate, build with `.\build.ps1 -CertificateThumbprint <thumbprint>` (or `-PfxPath cert.pfx`). Windows then shows your publisher name; the warning goes away once the certificate has reputation with SmartScreen. Microsoft's Trusted Signing (Azure) is the cheapest route; a company that has its own code-signing certificate can use that.
 - **Until then**: copy `vpn-tui.exe` by USB stick or a network share, or remove the download mark before running it: `Unblock-File .\vpn-tui.exe`. SmartScreen only checks files marked as downloaded.
@@ -123,4 +133,6 @@ bun run typecheck
 bun run dev          # run from source
 ```
 
-Layout: `src/core` holds the logic (`runner.ts` the service, `client.ts` what the app does as the user, `admin.ts` setup and uninstall, `queue.ts` the requests between them, plus config, DPAPI, OpenConnect and the Scheduled Task), `src/ui` the OpenTUI/React screens, `src/cli.ts` the quick commands, `src/main.tsx` the entry point. `tray/` is the tray icon (C#, built with the compiler that comes with Windows: `bun run build:tray`).
+Layout: `src/core` holds the logic (`runner.ts` the service, `client.ts` what the app does as the user, `admin.ts` setup and uninstall, `queue.ts` the requests between them, plus config, DPAPI, OpenConnect and the Scheduled Task), `src/ui` the OpenTUI/React screens, `src/cli.ts` the quick commands, `src/main.tsx` the entry point. `tray/` is the tray icon (C#, built with the compiler that comes with Windows: `bun run build:tray`). `installer/` is the MSI (`bun run build:msi`): `Product` the WiX package, `Window` its window, `Actions` its elevated steps, which run `src/core/msi.ts`.
+
+**Releases:** change `version` in `package.json`, commit, then push a tag with the same number (`v1.3.0`). GitHub builds the exe and the MSI, installs, updates and removes the MSI on a clean PC (`scripts\test-msi.ps1`), and publishes both if that passes. For a new OpenConnect version, change `OC_VERSION` and `OC_INSTALLER_SHA256` in `src/core/paths.ts` together.
