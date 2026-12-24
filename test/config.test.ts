@@ -45,7 +45,7 @@ describe("parseConfig", () => {
   });
   test("missing and non-string fields become empty strings", () => {
     const c = parseConfig('{"Host":"h","Username":5,"Password":null,"ServerCert":["x"]}');
-    expect(c).toMatchObject({ Host: "h", Username: "", Password: "", ServerCert: "", OpenConnectExe: "", VpncScript: "", OwnerSid: "", Dtls: "", InstallDir: "", TrustedNetworks: [] });
+    expect(c).toMatchObject({ Host: "h", Username: "", Password: "", ServerCert: "", OpenConnectExe: "", VpncScript: "", OwnerSid: "", Dtls: "", OtherVpn: "", InstallDir: "", TrustedNetworks: [] });
   });
   test("keeps unknown fields", () => {
     const c = parseConfig('{"Host":"h","Extra":42}');
@@ -60,10 +60,10 @@ describe("parseConfig", () => {
   test("write then read round-trips", () => {
     const dir = mkdtempSync(join(tmpdir(), "fvcfg-"));
     const f = join(dir, "config.json");
-    const cfg = { Host: "h", Username: "u", Password: "p", ServerCert: "pin-sha256:x", OpenConnectExe: "o", VpncScript: "s", OwnerSid: "S-1-5-21-1-2-3-1001", Dtls: "off", InstallDir: "D:\\Apps\\VPN-TUI", TrustedNetworks: ["Office Wi-Fi", "Home"] };
+    const cfg = { Host: "h", Username: "u", Password: "p", ServerCert: "pin-sha256:x", OpenConnectExe: "o", VpncScript: "s", OwnerSid: "S-1-5-21-1-2-3-1001", Dtls: "off", OtherVpn: "ignore", InstallDir: "D:\\Apps\\VPN-TUI", TrustedNetworks: ["Office Wi-Fi", "Home"] };
     writeConfig(cfg, f);
     expect(readConfig(f)).toEqual(cfg);
-    expect(Object.keys(JSON.parse(readFileSync(f, "utf8")))).toEqual(["Host", "Username", "Password", "ServerCert", "OpenConnectExe", "VpncScript", "OwnerSid", "Dtls", "InstallDir", "TrustedNetworks"]);
+    expect(Object.keys(JSON.parse(readFileSync(f, "utf8")))).toEqual(["Host", "Username", "Password", "ServerCert", "OpenConnectExe", "VpncScript", "OwnerSid", "Dtls", "OtherVpn", "InstallDir", "TrustedNetworks"]);
     writeFileSync(f, "\uFEFF" + readFileSync(f, "utf8"));
     expect(readConfig(f).Host).toBe("h");
     expect(readConfig(join(dir, "missing.json")).Host).toBe("");

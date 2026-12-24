@@ -16,6 +16,8 @@ export interface Config {
   OwnerSid: string;
   /** "off" turns DTLS (the UDP channel) off; empty or "on" leaves it on. */
   Dtls: string;
+  /** "ignore" keeps this VPN up while another VPN is connected; anything else pauses it. */
+  OtherVpn: string;
   /** Where setup installed vpn-tui.exe (empty: the default, C:\Program Files\VPN-TUI). */
   InstallDir: string;
   /**
@@ -27,10 +29,10 @@ export interface Config {
   [extra: string]: unknown;
 }
 
-export const CONFIG_FIELDS = ["Host", "Username", "Password", "ServerCert", "OpenConnectExe", "VpncScript", "OwnerSid", "Dtls", "InstallDir"] as const;
+export const CONFIG_FIELDS = ["Host", "Username", "Password", "ServerCert", "OpenConnectExe", "VpncScript", "OwnerSid", "Dtls", "OtherVpn", "InstallDir"] as const;
 
 export function emptyConfig(): Config {
-  return { Host: "", Username: "", Password: "", ServerCert: "", OpenConnectExe: "", VpncScript: "", OwnerSid: "", Dtls: "", InstallDir: "", TrustedNetworks: [] };
+  return { Host: "", Username: "", Password: "", ServerCert: "", OpenConnectExe: "", VpncScript: "", OwnerSid: "", Dtls: "", OtherVpn: "", InstallDir: "", TrustedNetworks: [] };
 }
 
 /** Parses config.json text. Strips the UTF-8 BOM that PowerShell 5.1 writes; non-string fields become "". */
@@ -146,6 +148,7 @@ export interface PublicSettings {
   VpncScript: string;
   OwnerSid: string;
   Dtls: string;
+  OtherVpn: string;
   InstallDir: string;
   TrustedNetworks: string[];
   HasPassword: boolean;
@@ -160,6 +163,7 @@ export function publicSettings(cfg: Config): PublicSettings {
     VpncScript: cfg.VpncScript,
     OwnerSid: cfg.OwnerSid,
     Dtls: cfg.Dtls,
+    OtherVpn: cfg.OtherVpn,
     InstallDir: cfg.InstallDir,
     TrustedNetworks: [...(cfg.TrustedNetworks ?? [])],
     HasPassword: Boolean(cfg.Password),

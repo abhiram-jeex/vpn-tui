@@ -35,7 +35,7 @@ import {
   type FailureKind,
   type OcSession,
 } from "./openconnect";
-import { onTrustedNetwork, scanNetwork, wintunIndex } from "./othervpn";
+import { blockingVpns, onTrustedNetwork, scanNetwork, wintunIndex } from "./othervpn";
 import { DATA_DIR, OWN_IMAGE_NAMES, PID_FILE, PROGRAM_FILES, PROGRAM_FILES_X86, REQUEST_DIR } from "./paths";
 import { processName } from "./proc";
 import { takeRequests, writeResponse, type ServiceRequest, type ServiceResponse } from "./queue";
@@ -242,7 +242,7 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
   let ownIfIndex: number | null = null;
   /** Our gateway's host name; openconnect names its adapter after it. */
   let ownHost = "";
-  /** Other VPNs found connected (empty: none). This VPN pauses while there are any. */
+  /** Other connected VPNs to pause for (empty: none, or the OtherVpn setting ignores them). */
   let otherVpns: string[] = [];
   /** The networks this PC is on (Wi-Fi names, or Ethernet network names). */
   let networks: string[] = [];
@@ -253,6 +253,14 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
       return onTrustedNetwork(networks, readConfig().TrustedNetworks);
     } catch {
       return false;
+    }
+  };
+
+  const otherVpnSetting = () => {
+    try {
+      return readConfig().OtherVpn;
+    } catch {
+      return "";
     }
   };
 
@@ -402,6 +410,22 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
         return { ok: true };
       }
 
+      case "set-other-vpn": {
+        if (typeof req.pause !== "boolean") return { ok: false, error: "Invalid request." };
+        const cfg = readConfig();
+        cfg.OtherVpn = req.pause ? "" : "ignore";
+        saveConfig(cfg);
+        log(req.pause ? "This VPN pauses while another VPN is connected." : "This VPN stays connected alongside other VPNs.");
+        if (req.pause) {
+          lastScan = 0; // if this look fails, the next poll tries again
+          void scanOtherVpns(true);
+        } else if (otherVpns.length) {
+          otherVpns = [];
+          wake?.(); // paused for one: connect now
+        }
+        return { ok: true };
+      }
+
       case "set-cert": {
         if (!validServerCert(req.serverCert)) return { ok: false, error: "Invalid certificate pin." };
         const cfg = readConfig();
@@ -458,7 +482,7 @@ export async function runRunner(opts: { echo?: boolean } = {}): Promise<number> 
     scanning = true;
     try {
       const scan = await scanNetwork(ownIfIndex, ownHost);
-      const found = scan.otherVpns;
+      const found = blockingVpns(scan.otherVpns, otherVpnSetting());
       lastSignature = sig;
       lastScan = Date.now();
       if (scan.networks.join("\n") !== networks.join("\n")) {

@@ -68,7 +68,7 @@ A new password is encrypted with DPAPI before it's written as a request; the ser
 | Everywhere | `1`–`4` screens, `q` quit; drag with the mouse to select text and `Ctrl+C` copies it (with nothing selected, `Ctrl+C` twice quits) |
 | Dashboard | `c` connect, `d` disconnect, `r` reconnect, `e` Settings |
 | Setup | `a` run setup, `o` install OpenConnect, `u` uninstall (these three show a UAC prompt, then carry on here), `p` path to an existing `openconnect.exe` under Program Files, `r` refresh |
-| Settings | `↑`/`↓`/`Tab` move, `Enter` edit or press, `Esc` stop editing, `Ctrl+V` or `Shift+Insert` paste from the clipboard, `Ctrl+U` clear field, `Ctrl+S` Test & save; `Space` toggles DTLS; **Reset certificate** reviews and re-pins the gateway's certificate |
+| Settings | `↑`/`↓`/`Tab` move, `Enter` edit or press, `Esc` stop editing, `Ctrl+V` or `Shift+Insert` paste from the clipboard, `Ctrl+U` clear field, `Ctrl+S` Test & save; `Space` toggles DTLS and **Other VPNs** (pause or not); **Reset certificate** reviews and re-pins the gateway's certificate |
 | Logs | `↑`/`↓`, `PgUp`/`PgDn`, `Home`/`g` top, `End`/`G` bottom and follow, `f` toggle follow |
 | Dialogs | `y`/`n`, `←`/`→`, `Enter`, `Esc` |
 
@@ -76,7 +76,7 @@ Use Windows Terminal for the best rendering. Its own paste (`Ctrl+V`, right-clic
 
 ## Behaviour worth knowing
 
-- **Another VPN connected** (WireGuard, OpenVPN, FortiClient, Cisco, GlobalProtect, a Windows VPN connection, …): this VPN pauses ("Paused (other VPN)") and reconnects by itself when the other one disconnects. Mesh networks such as Tailscale and ZeroTier don't count.
+- **Another VPN connected** (WireGuard, OpenVPN, FortiClient, Cisco, GlobalProtect, a Windows VPN connection, …): this VPN pauses ("Paused (other VPN)") and reconnects by itself when the other one disconnects. Mesh networks such as Tailscale and ZeroTier don't count. To stay connected alongside other VPNs, turn off **Other VPNs** in Settings (it applies straight away); if both VPNs route the same addresses, one of them may stop reaching them.
 - **"DTLS handshake failed"** in the log: DTLS is an optional faster UDP channel; when it can't be set up, the VPN keeps working over TLS and retries DTLS about every minute. Turn DTLS off in Settings to stop that.
 - **"Server certificate verify failed: signer not found"** is normal with a self-signed FortiGate certificate: the pinned certificate is accepted right after it.
 - **Network**: the Dashboard shows the network you're on (the Wi-Fi name, or the name Windows gives an Ethernet network) and whether it's trusted. In Settings, **Network** trusts or untrusts the current one and **Trusted** edits the list.

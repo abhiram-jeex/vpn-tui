@@ -581,3 +581,8 @@ export async function resetCertificate(ui: FlowUi): Promise<ResetCertResult> {
 export async function setTrustedNetworks(networks: string[]): Promise<void> {
   await sendRequest("set-trusted-networks", { networks });
 }
+
+/** Whether this VPN pauses while another VPN is connected (applies straight away). */
+export async function setPauseForOtherVpn(pause: boolean): Promise<void> {
+  await sendRequest("set-other-vpn", { pause });
+}

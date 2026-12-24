@@ -16,6 +16,7 @@ const settings: PublicSettings = {
   VpncScript: "",
   OwnerSid: "S-1-12-1-1-2-3-4",
   Dtls: "",
+  OtherVpn: "",
   InstallDir: "",
   TrustedNetworks: [],
   HasPassword: true,

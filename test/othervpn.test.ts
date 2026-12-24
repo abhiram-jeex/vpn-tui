@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { currentNetworks, onTrustedNetwork, otherVpnAdapters, rasConnections, wintunIndex, type AdapterInfo, type ProfileInfo } from "../src/core/othervpn";
+import { blockingVpns, currentNetworks, onTrustedNetwork, otherVpnAdapters, rasConnections, wintunIndex, type AdapterInfo, type ProfileInfo } from "../src/core/othervpn";
 
 // The adapters on the development PC while connected (2026-12-09), plus other VPN clients.
 const ours: AdapterInfo = { ifIndex: 63, name: "103.98.12.501", description: "OpenConnect Tunnel" };
@@ -68,5 +68,13 @@ describe("current network", () => {
     expect(onTrustedNetwork(["Airtel_kalm_5384"], ["Airtel_kalm_5384"])).toBe(true);
     expect(onTrustedNetwork(["Airtel_kalm_5384"], ["airtel_kalm_5384"])).toBe(false);
     expect(onTrustedNetwork([], ["Office"])).toBe(false);
+  });
+});
+
+describe("blockingVpns", () => {
+  test("other VPNs pause this one unless the setting is \"ignore\"", () => {
+    expect(blockingVpns(["WG"], "")).toEqual(["WG"]);
+    expect(blockingVpns(["WG"], "anything else")).toEqual(["WG"]);
+    expect(blockingVpns(["WG"], "ignore")).toEqual([]);
   });
 });

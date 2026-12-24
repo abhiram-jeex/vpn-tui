@@ -58,6 +58,7 @@ function fakeApi(over: Partial<Api> = {}, calls: string[] = []) {
     VpncScript: "",
     OwnerSid: "S-1-12-1-1-2-3-4",
     Dtls: "",
+    OtherVpn: "",
     InstallDir: "",
     TrustedNetworks: [],
     HasPassword: true,
@@ -115,6 +116,10 @@ function fakeApi(over: Partial<Api> = {}, calls: string[] = []) {
     setTrustedNetworks: async (list: string[]) => {
       calls.push(`trusted:${list.join(";")}`);
       settings.TrustedNetworks = list;
+    },
+    setPauseForOtherVpn: async (pause: boolean) => {
+      calls.push(`pauseForOther:${pause}`);
+      settings.OtherVpn = pause ? "" : "ignore";
     },
     resetCertificate: async (ui: FlowUi) => {
       calls.push("resetCert");
@@ -429,6 +434,26 @@ describe("TUI", () => {
     s.mockInput.pressEnter();
     await settle(s);
     expect(calls.at(-1)).toBe("trusted:Airtel_kalm_5384;Office Wi-Fi");
+  });
+
+  test("settings: pausing for other VPNs can be turned off and on, keeping unsaved edits", async () => {
+    const calls: string[] = [];
+    const { s } = await render(fakeApi({}, calls));
+    s.mockInput.pressKey("3");
+    let f = await settle(s);
+    expect(f).toMatch(/Other VPNs\s+\[x\] pause/);
+    expect(f).toContain("Some VPNs may not work at the same time as this one.");
+    for (let i = 0; i < 4; i++) s.mockInput.pressArrow("down"); // DTLS
+    s.mockInput.pressKey(" ");
+    for (let i = 0; i < 6; i++) s.mockInput.pressArrow("down"); // … Trusted, Other VPNs
+    s.mockInput.pressKey(" ");
+    f = await settle(s);
+    expect(f).toMatch(/Other VPNs\s+\[ \] pause/);
+    expect(f).toContain("[ ] off"); // the unsaved DTLS change is still there
+    s.mockInput.pressEnter();
+    f = await settle(s);
+    expect(f).toMatch(/Other VPNs\s+\[x\] pause/);
+    expect(calls).toEqual(["pauseForOther:false", "pauseForOther:true"]);
   });
 
   test("settings: bracketed paste goes into the field", async () => {

@@ -7,7 +7,7 @@ import { applyKey, editState, insertText, printableText, type EditState } from "
 import { theme } from "../theme";
 
 type FieldId = "host" | "port" | "user" | "password";
-const ROWS = ["host", "port", "user", "password", "dtls", "save", "revert", "cert", "trustnet", "trustlist"] as const;
+const ROWS = ["host", "port", "user", "password", "dtls", "save", "revert", "cert", "trustnet", "trustlist", "othervpn"] as const;
 type Row = (typeof ROWS)[number];
 const isField = (r: Row): r is FieldId => r === "host" || r === "port" || r === "user" || r === "password";
 
@@ -126,6 +126,16 @@ export function Settings({ active }: { active: boolean }) {
     void saveTrusted(list, list.length ? `Trusted networks: ${list.join(", ")}` : "No networks are trusted now.");
   };
 
+  // Also saved straight away. Only the saved settings are re-read, so unsaved edits stay.
+  const pauseForOther = cfg?.OtherVpn !== "ignore";
+  const togglePauseForOther = () =>
+    runTask("Saving…", async () => {
+      await api.setPauseForOtherVpn(!pauseForOther);
+      setCfg(api.readSettings());
+      refreshStatus();
+      notify(pauseForOther ? "This VPN stays connected alongside other VPNs." : "This VPN pauses while another VPN is connected.", "good");
+    });
+
   const revert = () => {
     load();
     notify("Reverted to the saved settings.", "info");
@@ -219,6 +229,7 @@ export function Settings({ active }: { active: boolean }) {
         else if (cur === "cert") void resetCert();
         else if (cur === "trustnet") toggleCurrentNetwork();
         else if (cur === "trustlist") void editTrustedList();
+        else if (cur === "othervpn") void togglePauseForOther();
         else revert();
         return true;
       }
@@ -288,6 +299,15 @@ export function Settings({ active }: { active: boolean }) {
           <span fg={row === "trustlist" ? theme.accent : theme.dim}>{row === "trustlist" ? "› " : "  "}</span>
           <span fg={row === "trustlist" ? theme.text : theme.dim}>{"Trusted".padEnd(12)}</span>
           <span fg={trusted.length ? theme.text : theme.dim}>{fit(trusted.length ? trusted.join(", ") : "none (Enter to edit)", Math.max(0, rowWidth - 14))}</span>
+        </text>
+        <text wrapMode="none">
+          <span fg={row === "othervpn" ? theme.accent : theme.dim}>{row === "othervpn" ? "› " : "  "}</span>
+          <span fg={row === "othervpn" ? theme.text : theme.dim}>{"Other VPNs".padEnd(12)}</span>
+          <span fg={pauseForOther ? theme.good : theme.warn}>{pauseForOther ? "[x] pause" : "[ ] pause"}</span>
+          <span fg={theme.dim}>{fit(pauseForOther ? "  while another VPN is connected" : "  stays connected alongside other VPNs", Math.max(0, rowWidth - 23))}</span>
+        </text>
+        <text fg={pauseForOther ? theme.dim : theme.warn} wrapMode="none">
+          {" ".repeat(14) + fit("Some VPNs may not work at the same time as this one.", Math.max(0, rowWidth - 14))}
         </text>
       </box>
       <box flexDirection="column" paddingX={1}>

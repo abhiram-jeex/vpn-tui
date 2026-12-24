@@ -20,7 +20,7 @@ export const MAX_REQUEST_BYTES = 64 * 1024;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REQ_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.req\.json$/;
 
-export type RequestType = "ping" | "connect" | "disconnect" | "save-settings" | "test-login" | "set-openconnect" | "set-cert" | "set-trusted-networks";
+export type RequestType = "ping" | "connect" | "disconnect" | "save-settings" | "test-login" | "set-openconnect" | "set-cert" | "set-trusted-networks" | "set-other-vpn";
 
 export interface ServiceRequest {
   id: string;

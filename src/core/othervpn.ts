@@ -53,6 +53,11 @@ export function rasConnections(lines: string[]): string[] {
   return l.length >= 3 ? l.slice(1, -1) : [];
 }
 
+/** The connected VPNs this one must pause for: none when the OtherVpn setting is "ignore". */
+export function blockingVpns(found: string[], setting: string): string[] {
+  return setting === "ignore" ? [] : found;
+}
+
 export interface ProfileInfo {
   ifIndex: number;
   /** The network's name: the Wi-Fi name (SSID), or what Windows calls an Ethernet network. */

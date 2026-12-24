@@ -7,6 +7,7 @@ import {
   readSettings,
   resetCertificate,
   setOpenConnectPath,
+  setPauseForOtherVpn,
   setTrustedNetworks,
   setupChecklist,
   testAndSave,
@@ -42,6 +43,8 @@ export interface Api {
   resetCertificate(ui: FlowUi): Promise<ResetCertResult>;
   /** Saves the list of trusted networks (no admin rights needed). */
   setTrustedNetworks(networks: string[]): Promise<void>;
+  /** Pause while another VPN is connected, or stay connected alongside it (no admin rights needed). */
+  setPauseForOtherVpn(pause: boolean): Promise<void>;
   readClipboard(): Promise<string>;
   writeClipboard(text: string): Promise<void>;
   tailLog(n: number): string[];
@@ -74,6 +77,7 @@ export async function createApi(): Promise<Api> {
     testAndSave,
     resetCertificate,
     setTrustedNetworks,
+    setPauseForOtherVpn,
     readClipboard,
     writeClipboard,
     tailLog: (n) => tailLog(n),
