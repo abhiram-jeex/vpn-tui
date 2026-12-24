@@ -87,8 +87,11 @@ else { Write-Host '::warning::OpenConnect was not installed (see the install log
 
 Write-Host "`n== Repair"
 $tray = @(Get-Process vpn-tray -ErrorAction SilentlyContinue)
-if ($tray) { $tray | Stop-Process -Force; $tray | Wait-Process -Timeout 20 } # the file stays locked until it has ended
-Remove-Item "$standard\vpn-tray.exe" -Force
+if ($tray) { $tray | Stop-Process -Force; $tray | Wait-Process -Timeout 20 }
+for ($i = 1; Test-Path "$standard\vpn-tray.exe"; $i++) { # Windows keeps the file locked for a moment after the program has ended
+    try { Remove-Item "$standard\vpn-tray.exe" -Force -ErrorAction Stop }
+    catch { if ($i -ge 40) { throw "$_ Running: $(@(Get-Process vpn-tray -ErrorAction SilentlyContinue).Count)" }; Start-Sleep -Milliseconds 250 }
+}
 Unregister-ScheduledTask -TaskName 'VPN-TUI' -Confirm:$false
 Invoke-Msi 'repair' "/i `"$msi`" REINSTALL=ALL"
 Assert-Installed $standard

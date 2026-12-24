@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { InstallPaths } from "./install";
 import { log } from "./log";
 import { SYSTEM_ROOT } from "./paths";
-import { powershell, psq } from "./proc";
+import { powershell, psq, sleep } from "./proc";
 
 /** The vpn-tray.exe inside this program; null in a dev run where it hasn't been built. */
 export async function embeddedTray(): Promise<Buffer | null> {
@@ -39,6 +39,18 @@ if ((Get-Tray).Count) {
 `);
 }
 
+/** Renames `from` over `to`, retrying: Windows keeps a program's file locked for a moment after it has ended. */
+export async function replaceFile(from: string, to: string, tries = 40): Promise<void> {
+  for (let i = 1; ; i++) {
+    try {
+      return renameSync(from, to);
+    } catch (e) {
+      if (i >= tries) throw e;
+      await sleep(250);
+    }
+  }
+}
+
 /** Installs or updates vpn-tray.exe. Returns true if it changed. */
 export async function installTray(paths: InstallPaths): Promise<boolean> {
   const wanted = await embeddedTray();
@@ -47,7 +59,7 @@ export async function installTray(paths: InstallPaths): Promise<boolean> {
   await stopTray(paths.dir);
   const tmp = `${paths.tray}.new`;
   writeFileSync(tmp, wanted);
-  renameSync(tmp, paths.tray);
+  await replaceFile(tmp, paths.tray);
   log(`Installed ${paths.tray}.`);
   return true;
 }
