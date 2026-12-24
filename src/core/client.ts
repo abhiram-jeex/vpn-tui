@@ -162,7 +162,7 @@ export async function setOpenConnectPath(path: string): Promise<{ exe: string; w
 export type CheckStatus = "ok" | "missing" | "warn";
 
 export interface CheckItem {
-  id: "data" | "exe" | "openconnect" | "service" | "path" | "legacy" | "settings";
+  id: "data" | "exe" | "openconnect" | "service" | "path" | "tray" | "legacy" | "settings";
   label: string;
   status: CheckStatus;
   detail: string;
@@ -272,7 +272,11 @@ export async function setupChecklist(admin: boolean, mySid: string): Promise<Set
   else if (pathHasDir(path, INSTALL_DIR)) items.push({ id: "path", label: "vpn on PATH", status: "ok", detail: `${INSTALL_DIR} is on the system PATH` });
   else items.push({ id: "path", label: "vpn on PATH", status: "missing", detail: `${INSTALL_DIR} is not on the system PATH` });
 
-  // 6. Earlier versions
+  // 6. The tray icon
+  if (existsSync(installPaths(INSTALL_DIR).tray)) items.push({ id: "tray", label: "Tray icon", status: "ok", detail: "Starts when you sign in" });
+  else items.push({ id: "tray", label: "Tray icon", status: "missing", detail: "Not installed (a installs it)" });
+
+  // 7. Earlier versions
   const legacy = existingLegacyFiles();
   const legacyOnPath = path ? pathHasDir(path, LEGACY_INSTALL_DIR) : false;
   const legacyData = existsSync(LEGACY_DATA_DIR);
@@ -280,7 +284,7 @@ export async function setupChecklist(admin: boolean, mySid: string): Promise<Set
   else if (legacy.length === 0 && !legacyOnPath) items.push({ id: "legacy", label: "Earlier versions", status: "ok", detail: "None left" });
   else items.push({ id: "legacy", label: "Earlier versions", status: "warn", detail: `${LEGACY_INSTALL_DIR} (setup removes it)` });
 
-  // 7. Settings
+  // 8. Settings
   if (settingsConfigured(settings)) {
     const ep = parseEndpoint(settings!.Host);
     items.push({ id: "settings", label: "Settings", status: "ok", detail: `${settings!.Username} @ ${ep.ok ? `${ep.value.host}:${ep.value.port}` : settings!.Host}` });

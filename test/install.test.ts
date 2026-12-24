@@ -4,7 +4,7 @@ import { PROGRAM_FILES } from "../src/core/paths";
 
 describe("install folder", () => {
   test("the paths inside it", () => {
-    expect(installPaths("D:\\Apps\\VPN-TUI")).toEqual({ dir: "D:\\Apps\\VPN-TUI", exe: "D:\\Apps\\VPN-TUI\\vpn-tui.exe", link: "D:\\Apps\\VPN-TUI\\vpn.exe" });
+    expect(installPaths("D:\\Apps\\VPN-TUI")).toEqual({ dir: "D:\\Apps\\VPN-TUI", exe: "D:\\Apps\\VPN-TUI\\vpn-tui.exe", link: "D:\\Apps\\VPN-TUI\\vpn.exe", tray: "D:\\Apps\\VPN-TUI\\vpn-tray.exe" });
   });
   test("typed paths are tidied", () => {
     expect(normalizeInstallDir('  "D:\\Apps\\VPN-TUI\\"  ')).toBe("D:\\Apps\\VPN-TUI");

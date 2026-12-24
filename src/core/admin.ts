@@ -49,6 +49,7 @@ import {
   unregisterTask,
   updateMachinePath,
 } from "./system";
+import { installTray, setTrayAutostart, stopTray } from "./tray";
 
 // ---------------------------------------------------------------------------------------------
 // Files
@@ -385,7 +386,7 @@ export interface SetupResult {
 
 /**
  * Installs, updates or repairs everything, doing only what's needed:
- * data folder and access → vpn-tui.exe in the install folder → OpenConnect → old versions removed →
+ * data folder and access → vpn-tui.exe and the tray icon in the install folder → OpenConnect → old versions removed →
  * startup task → PATH → service started. `ownerSid` is the account that may then use the VPN
  * without admin rights.
  */
@@ -477,6 +478,14 @@ export async function runSetup(ui: FlowUi, ownerSid: string, requestedDir?: stri
     saveConfig(cfg);
   }
 
+  // 2b. The tray icon, started at sign-in (the window that ran setup starts it now; see startTray)
+  if (isCompiled()) {
+    ui.progress("Installing the tray icon…");
+    const updated = await installTray(paths);
+    const autostart = await setTrayAutostart(paths.tray);
+    if (updated || autostart) done.push("Installed the tray icon (starts when you sign in)");
+  }
+
   // 3. OpenConnect, and its path in config.json
   let oc = findOpenConnect(readConfig());
   let ocInstalled = false;
@@ -521,6 +530,7 @@ export async function runSetup(ui: FlowUi, ownerSid: string, requestedDir?: stri
   if (exeReady && moving && existsSync(installPaths(previousDir).exe)) {
     await stopOnce();
     ui.progress(`Removing the copy in ${previousDir}…`);
+    await stopTray(previousDir);
     if (await updateMachinePath(previousDir, true)) log(`Removed ${previousDir} from the system PATH.`);
     removeInstallDir(previousDir);
     done.push(`Moved from ${previousDir} to ${paths.dir}`);
@@ -590,6 +600,9 @@ export async function uninstall(keepSettings: boolean, ui: FlowUi): Promise<Unin
 
   const installDir = readConfigSafe().InstallDir || DEFAULT_INSTALL_DIR;
   const installDirs = [installDir, ...(samePath(installDir, DEFAULT_INSTALL_DIR) ? [] : [DEFAULT_INSTALL_DIR])];
+  ui.progress("Removing the tray icon…");
+  if (await setTrayAutostart(null)) lines.push("Removed the tray icon");
+  for (const d of installDirs) await stopTray(d);
   ui.progress("Removing vpn from the system PATH…");
   let pathChanged = false;
   for (const d of installDirs) if (await updateMachinePath(d, true)) pathChanged = true;

@@ -8,9 +8,10 @@ import { UserError, type ConfirmSpec, type FlowUi } from "./core/flow";
 import type { OcInstall } from "./core/openconnect";
 import { phaseLabel, phaseTone, since, until, type PhaseTone } from "./core/format";
 import { tailLog } from "./core/log";
-import { currentInstallDir } from "./core/install";
+import { currentInstallDir, installPaths } from "./core/install";
 import { DATA_DIR, LOG_FILE } from "./core/paths";
 import { sleep } from "./core/proc";
+import { startTray } from "./core/tray";
 
 const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
 const paint = (code: string) => (s: string) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -259,6 +260,7 @@ export async function runAdminCli(job: AdminJob, opts: { askKeep?: boolean } = {
     if (process.stdout.isTTY) process.stdout.write("\r\x1b[K");
     if (job.task === "setup") {
       const r = result as SetupResult;
+      startTray(installPaths(currentInstallDir()).tray);
       if (r.cancelled) {
         console.log(c.yellow("Setup stopped: OpenConnect wasn't installed."));
         return 1;

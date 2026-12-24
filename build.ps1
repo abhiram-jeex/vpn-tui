@@ -1,7 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Builds dist\vpn-tui.exe: bun install, bun test, bun build --compile, and optionally signs it.
+    Builds dist\vpn-tui.exe: bun install, bun test, the tray icon (dist\vpn-tray.exe,
+    which goes inside vpn-tui.exe), bun build --compile, and optionally signs both.
 .PARAMETER SkipTests
     Build without running the tests.
 .PARAMETER CertificateThumbprint
@@ -44,6 +45,11 @@ if ($CertificateThumbprint) {
     $pw = Read-Host "Password for $PfxPath" -AsSecureString
     $cert = Get-PfxCertificate -FilePath $PfxPath -Password $pw
 }
+function Add-Signature([string]$File) {
+    Write-Host "Signing $File with: $($cert.Subject)"
+    $sig = Set-AuthenticodeSignature -FilePath $File -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer
+    if ($sig.Status -ne 'Valid') { throw "Signing failed: $($sig.Status) $($sig.StatusMessage)" }
+}
 
 & bun install --frozen-lockfile
 if ($LASTEXITCODE -ne 0) { throw 'bun install failed.' }
@@ -53,7 +59,10 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed; not building.' }
 }
 
-New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'dist') | Out-Null
+# The tray icon first: it's signed on its own, then embedded in vpn-tui.exe.
+& (Join-Path $PSScriptRoot 'scripts\build-tray.ps1')
+if ($cert) { Add-Signature (Join-Path $PSScriptRoot 'dist\vpn-tray.exe') }
+
 $appVersion = (Get-Content -Raw (Join-Path $PSScriptRoot 'package.json') | ConvertFrom-Json).version
 & bun build --compile --target=bun-windows-x64 `
     --windows-icon=assets/icon.ico `
@@ -66,9 +75,7 @@ if ($LASTEXITCODE -ne 0) { throw 'bun build failed.' }
 $exe = Join-Path $PSScriptRoot 'dist\vpn-tui.exe'
 
 if ($cert) {
-    Write-Host "Signing with: $($cert.Subject)"
-    $sig = Set-AuthenticodeSignature -FilePath $exe -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer
-    if ($sig.Status -ne 'Valid') { throw "Signing failed: $($sig.Status) $($sig.StatusMessage)" }
+    Add-Signature $exe
     # Make sure the signed exe still runs.
     & $exe help | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'The signed vpn-tui.exe does not run.' }

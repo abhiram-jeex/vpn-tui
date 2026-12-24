@@ -22,6 +22,7 @@ Run `.\dist\vpn-tui.exe` from any terminal; no admin terminal is needed.
 1. Press **2** (Setup), then **a**. It asks for the install folder (Enter keeps `C:\Program Files\VPN-TUI`; from the command line: `vpn setup --dir D:\Apps\VPN-TUI`), then approve the UAC prompt. Setup carries on in the same window (a hidden elevated helper does the work; its progress and questions show up here) and does only what's missing:
    - prepares `C:\ProgramData\VPN-TUI` so your Windows account can use the VPN without admin rights (settings from an earlier `C:\ProgramData\FortiVpn` move here, password included);
    - copies `vpn-tui.exe` to `C:\Program Files\VPN-TUI`, adds `vpn.exe` there as a hard link to it (the `vpn` command), and adds that folder to the system PATH;
+   - installs the tray icon (`vpn-tray.exe`), which starts when you sign in;
    - downloads and installs the OpenConnect project's command-line client (after you approve its hash; the installer isn't signed);
    - removes earlier versions (`C:\Program Files\FortiVpn`, the old `FortiVpn` startup task);
    - registers the startup task and starts the VPN service.
@@ -74,6 +75,12 @@ A new password is encrypted with DPAPI before it's written as a request; the ser
 
 Use Windows Terminal for the best rendering. Its own paste (`Ctrl+V`, right-click) also works in every text field.
 
+## Tray icon
+
+The logo next to the clock has a dot for the VPN's status: green connected, yellow connecting or retrying, red needs attention, grey disconnected or paused. Hover for the status and tunnel IP, double-click to open the app, right-click to connect, disconnect or reconnect. A notification appears when the VPN drops for more than 10 seconds, needs attention, or is back afterwards.
+
+**Exit tray icon** only closes the icon; the VPN keeps running, and the icon is back at the next sign-in. Windows 11 may put it behind the `^` arrow at first: drag it out to keep it visible.
+
 ## Behaviour worth knowing
 
 - **Another VPN connected** (WireGuard, OpenVPN, FortiClient, Cisco, GlobalProtect, a Windows VPN connection, …): this VPN pauses ("Paused (other VPN)") and reconnects by itself when the other one disconnects. Mesh networks such as Tailscale and ZeroTier don't count. To stay connected alongside other VPNs, turn off **Other VPNs** in Settings (it applies straight away); if both VPNs route the same addresses, one of them may stop reaching them.
@@ -101,6 +108,7 @@ Windows shows **"Windows protected your PC"** (SmartScreen) for an unsigned exe 
 | Path | What |
 |---|---|
 | `C:\Program Files\VPN-TUI\vpn-tui.exe` | Installed copy; `vpn.exe` next to it is the same file (hard link) for the `vpn` command; the folder is on the system PATH |
+| `C:\Program Files\VPN-TUI\vpn-tray.exe` | The tray icon, started at sign-in through `HKLM\Software\Microsoft\Windows\CurrentVersion\Run` |
 | `C:\Program Files\OpenConnect\` | `openconnect.exe` (command-line client), `wintun.dll`, `vpnc-script-win.js` |
 | `C:\ProgramData\VPN-TUI\config.json` | Settings and trusted networks; the password is DPAPI-encrypted (SYSTEM + Administrators only) |
 | `C:\ProgramData\VPN-TUI\status\` | `state.json` (incl. the current network), `settings.json` (readable by the VPN's user) |
@@ -115,4 +123,4 @@ bun run typecheck
 bun run dev          # run from source
 ```
 
-Layout: `src/core` holds the logic (`runner.ts` the service, `client.ts` what the app does as the user, `admin.ts` setup and uninstall, `queue.ts` the requests between them, plus config, DPAPI, OpenConnect and the Scheduled Task), `src/ui` the OpenTUI/React screens, `src/cli.ts` the quick commands, `src/main.tsx` the entry point.
+Layout: `src/core` holds the logic (`runner.ts` the service, `client.ts` what the app does as the user, `admin.ts` setup and uninstall, `queue.ts` the requests between them, plus config, DPAPI, OpenConnect and the Scheduled Task), `src/ui` the OpenTUI/React screens, `src/cli.ts` the quick commands, `src/main.tsx` the entry point. `tray/` is the tray icon (C#, built with the compiler that comes with Windows: `bun run build:tray`).

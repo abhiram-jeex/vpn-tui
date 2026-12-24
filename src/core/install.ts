@@ -14,10 +14,12 @@ export interface InstallPaths {
   exe: string;
   /** vpn.exe: a hard link to it, for the `vpn` command. */
   link: string;
+  /** The tray icon. */
+  tray: string;
 }
 
 export function installPaths(dir = DEFAULT_INSTALL_DIR): InstallPaths {
-  return { dir, exe: join(dir, EXE_NAME), link: join(dir, "vpn.exe") };
+  return { dir, exe: join(dir, EXE_NAME), link: join(dir, "vpn.exe"), tray: join(dir, "vpn-tray.exe") };
 }
 
 /** The install folder setup chose, as far as this process can tell (else the default). */

@@ -21,10 +21,11 @@ import type { PublicSettings } from "./config";
 import { currentUserSid, isAdmin } from "./elevate";
 import { runElevated, type AdminJob } from "./elevated";
 import type { FlowUi } from "./flow";
-import { currentInstallDir } from "./install";
+import { currentInstallDir, installPaths } from "./install";
 import { tailLog } from "./log";
 import { findOpenConnect, type OcInstall } from "./openconnect";
 import { readClipboard, writeClipboard } from "./system";
+import { startTray } from "./tray";
 
 export interface Api {
   /** This process has admin rights (admin jobs then run here, without a UAC prompt). */
@@ -81,7 +82,11 @@ export async function createApi(): Promise<Api> {
     readClipboard,
     writeClipboard,
     tailLog: (n) => tailLog(n),
-    adminSetup: (ui, installDir) => job<SetupResult>({ task: "setup", installDir }, ui),
+    adminSetup: async (ui, installDir) => {
+      const r = await job<SetupResult>({ task: "setup", installDir }, ui);
+      startTray(installPaths(currentInstallDir()).tray);
+      return r;
+    },
     installDir: () => currentInstallDir(),
     adminInstallOpenConnect: (ui) => job<OcInstall | null>({ task: "install-openconnect" }, ui),
     adminUninstall: (keepSettings, ui) => job<UninstallResult>({ task: "uninstall", keepSettings }, ui),
