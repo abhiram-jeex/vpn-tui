@@ -10,6 +10,7 @@
 param([string]$Logs = (Join-Path $env:TEMP 'vpn-tui-msi-logs'), [switch]$ReplaceMyInstall)
 
 $ErrorActionPreference = 'Stop'
+trap { Write-Host "::error::$_"; break } # names the failed check on GitHub's run page
 if (-not $env:CI -and -not $ReplaceMyInstall) { throw 'This deletes the VPN-TUI on this PC with its settings. It is meant for GitHub Actions.' }
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -48,8 +49,8 @@ function Assert-Installed([string]$Dir) {
     Assert (@(Get-MachinePath | Where-Object { $_ -eq $Dir }).Count -eq 1) 'it is on PATH once'
     Assert ((Get-TrayStart) -eq "`"$Dir\vpn-tray.exe`"") 'the tray icon starts at sign-in'
     Assert (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\VPN-TUI.lnk") 'it is in the Start menu'
-    Assert ((Get-Entries).Count -eq 1) 'it is in Installed apps once'
-    Assert ((Get-Entries)[0].Publisher -eq 'Sarvada Technology Pvt Ltd') 'its publisher is the company'
+    Assert (@(Get-Entries).Count -eq 1) 'it is in Installed apps once'
+    Assert (@(Get-Entries)[0].Publisher -eq 'Sarvada Technology Pvt Ltd') 'its publisher is the company'
     Assert (-not (Test-Path "$env:ProgramData\VPN-TUI-install-*")) 'no temporary folder is left'
 }
 function Assert-Gone([string]$Dir) {
@@ -57,7 +58,7 @@ function Assert-Gone([string]$Dir) {
     Assert (-not (Get-Task)) 'the startup task is gone'
     Assert ((Get-MachinePath) -notcontains $Dir) 'it is off PATH'
     Assert (-not (Get-TrayStart)) 'the tray icon no longer starts'
-    Assert ((Get-Entries).Count -eq 0) 'it is not in Installed apps'
+    Assert (@(Get-Entries).Count -eq 0) 'it is not in Installed apps'
     Assert (-not (Test-Path 'HKLM:\SOFTWARE\VPN-TUI')) 'its registry key is gone'
     Assert (-not (Get-Process vpn-tui, vpn-tray -ErrorAction SilentlyContinue)) 'nothing is still running'
     Assert (-not (Test-Path "$env:ProgramData\VPN-TUI-install-*")) 'no temporary folder is left'
@@ -120,7 +121,7 @@ Invoke-Msi 'rollback' "/i `"$msi`" FAILTEST=1 OWNER=Administrator" 1603
 $after = [ordered]@{ exe = (Get-FileHash "$custom\vpn-tui.exe").Hash; config = (Get-FileHash $config).Hash; path = (Get-MachinePath) -join ';'; tray = Get-TrayStart; task = (Get-Task).Actions[0].Execute; link = (Get-FileHash "$custom\vpn.exe").Hash }
 foreach ($k in $before.Keys) { Assert ($before[$k] -eq $after[$k]) "$k is as before" }
 Assert ((Get-Task).State -eq 'Running') 'the service is running again'
-Assert ((Get-Entries).Count -eq 0) 'it is not in Installed apps'
+Assert (@(Get-Entries).Count -eq 0) 'it is not in Installed apps'
 Assert (-not (Test-Path "$env:ProgramData\VPN-TUI-install-*")) 'no temporary folder is left'
 
 Write-Host "`n== The update itself"
