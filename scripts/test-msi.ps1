@@ -145,3 +145,5 @@ Invoke-Msi 'uninstall-delete' "/x `"$msi`" DELETESETTINGS=1"
 Assert-Gone $custom
 Assert (-not (Test-Path $data)) 'the settings are gone'
 Write-Host "`nAll MSI checks passed." -ForegroundColor Green
+if ($env:CI) { Write-Host '::notice::All MSI checks passed.' }
+exit 0 # not the exit code of the Setup that had to refuse
